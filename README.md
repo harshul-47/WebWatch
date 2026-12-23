@@ -3,20 +3,11 @@
 
 Monitor. Detect. Alert.
 
-WebWatch aims to monitor authorized public HTTP endpoints, detect outages, track latency, and alert service owners.
-
 ## Development status
-Phase 1: Spring Boot foundation and versioned PostgreSQL schema. This is not yet an operational monitoring service.
+Phase 2 implements a runnable local MVP: session-based signup/login, monitor CRUD, scheduled HTTP checks, latency, recorded availability, outage/recovery history and a minimal browser dashboard. The full build and database integration still need verification. No deployment or guaranteed 24/7 scheduling yet.
 
-## Architecture
-- Java 17 + Spring Boot, Maven
-- PostgreSQL (Neon) and Flyway migrations
-- Planned: React dashboard, authenticated monitor management, scheduled health checks, incidents, alert delivery and analytics.
-- Planned deployment: Render free tier and a separate quota-limited scheduled execution service. Always-on operation is not guaranteed on free tiers.
-
-## Local setup
-Requirements: JDK 17+, Maven, and PostgreSQL.
-Create a dedicated empty local database. Set environment variables:
+## Run locally
+Java 17+, Maven, PostgreSQL. Create a dedicated empty database and user, then set:
 ```bash
 export DATABASE_URL=jdbc:postgresql://localhost:5432/webwatch
 export DATABASE_USERNAME=webwatch
@@ -24,18 +15,33 @@ export DATABASE_PASSWORD=your_local_password
 mvn test
 mvn spring-boot:run
 ```
-Open http://localhost:8080/actuator/health. Flyway applies the schema on startup.
+Open http://localhost:8080. Flyway creates the tables. For hosted PostgreSQL use TLS; set SESSION_SECURE=true behind HTTPS. Never commit actual credentials. MONITORING_ENABLED=false disables the scheduled checker.
 
-For a hosted database use a JDBC URL with TLS enabled. Keep actual credentials in environment variables; never commit them. The project intentionally exposes only a health endpoint at this stage.
+## Scope and limits
+- At most 5 monitors/account and 25 globally; 60–3600 second intervals, processed serially.
+- Only monitor endpoints you are authorized to check. HTTP(S) public IPv4 only, standard ports, no credentials, query strings, fragments or redirects. Requests connect to a validated resolved IPv4 address. TLS verifies the hostname. No response body retained.
+- 2xx/3xx are reachable; over 1000 ms is degraded; other status codes or connection failures are down. Redirect destinations are not checked.
+- Availability is the proportion of recorded reachable checks, not a measurement of gaps when the scheduler is offline.
+- Response check history retained for 7 days; incident history retained until monitor deletion.
+- Login sessions, BCrypt and CSRF validation are implemented. Authentication attempt throttling is local to the application process; no email verification yet.
+- For public deployment, review outbound network policy, rate-limits, DNS and TLS timeouts, credential handling, quotas and concurrency. This prototype is not production-hardened.
 
 ## Roadmap
-- [x] Project architecture
-- [ ] Account registration and session security
-- [ ] Monitor management and SSRF-safe public URL validation
-- [ ] Scheduled HTTP checks, latency, outage/recovery tracking
-- [ ] Dashboard and real-time updates
-- [ ] Notifications, retention limits, incident analytics
-- [ ] Deployment and end-to-end tests
+- [x] Spring Boot / PostgreSQL / Docker foundation
+- [x] Account and session APIs, monitor management, HTTP checker and incidents (implementation)
+- [x] Basic live-polling dashboard (implementation)
+- [ ] Build + integration tests against PostgreSQL
+- [ ] React UI and WebSocket events
+- [ ] Email/Discord alerts, analytics, SSL monitoring, status pages
+- [ ] Free-tier deployment and independent scheduled monitoring
 
-## Security requirements
-Only monitor endpoints the user is authorized to check. Disallow private, loopback, link-local, metadata and other non-public destinations, validate DNS and redirects, cap rate/size/time, and never log secrets. Enforce ownership on every monitor and incident query. 
+## API
+GET /api/csrf — acquire CSRF token (refresh after authentication).
+POST /api/register — JSON email and password.
+POST /api/login — form-encoded username/password.
+POST /api/logout — sign out.
+GET /api/me — current user.
+GET/POST /api/monitors — list/create.
+PATCH/DELETE /api/monitors/{id} — pause/resume/delete.
+GET /api/monitors/{id}/checks and /incidents — owned monitor history.
+GET /actuator/health — service health.
