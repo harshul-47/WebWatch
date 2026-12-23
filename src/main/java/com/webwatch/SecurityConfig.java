@@ -24,7 +24,7 @@ public class SecurityConfig {
 
     @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(a -> a
-            .requestMatchers("/", "/index.html", "/app.js", "/styles.css", "/actuator/health",
+            .requestMatchers("/", "/index.html", "/app.js", "/styles.css", "/assets/**", "/actuator/health",
                     "/api/csrf", "/api/register", "/api/login", "/error").permitAll()
             .anyRequest().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

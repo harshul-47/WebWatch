@@ -24,6 +24,7 @@ public class MonitorController {
         return db.queryForList("""
             SELECT m.id,m.name,m.target_url,m.interval_seconds,m.enabled,m.status,m.next_check_at,
               (SELECT latency_ms FROM monitor_check WHERE monitor_id=m.id ORDER BY checked_at DESC LIMIT 1) AS last_latency_ms,
+              (SELECT anomaly FROM monitor_check WHERE monitor_id=m.id ORDER BY checked_at DESC LIMIT 1) AS last_anomaly,
               (SELECT checked_at FROM monitor_check WHERE monitor_id=m.id ORDER BY checked_at DESC LIMIT 1) AS last_checked_at,
               (SELECT round(100.0*count(*) FILTER(WHERE outcome!='DOWN')/nullif(count(*),0),2)
                  FROM monitor_check WHERE monitor_id=m.id AND checked_at>=now()-interval '24 hours') AS uptime_24h
@@ -61,7 +62,7 @@ public class MonitorController {
     }
     @GetMapping("/{id}/checks") List<Map<String,Object>> checks(Principal p,@PathVariable long id) {
         long user=owner(p);requireOwned(id,user);
-        return db.queryForList("SELECT c.checked_at,c.http_status,c.latency_ms,c.outcome,c.error_code FROM monitor_check c JOIN monitor m ON m.id=c.monitor_id WHERE m.id=? AND m.user_id=? ORDER BY c.checked_at DESC LIMIT 100",id,user);
+        return db.queryForList("SELECT c.checked_at,c.http_status,c.latency_ms,c.outcome,c.error_code,c.anomaly FROM monitor_check c JOIN monitor m ON m.id=c.monitor_id WHERE m.id=? AND m.user_id=? ORDER BY c.checked_at DESC LIMIT 100",id,user);
     }
     @GetMapping("/{id}/incidents") List<Map<String,Object>> incidents(Principal p,@PathVariable long id) {
         long user=owner(p);requireOwned(id,user);

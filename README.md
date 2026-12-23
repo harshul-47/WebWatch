@@ -4,14 +4,16 @@
 Monitor. Detect. Alert.
 
 ## Development status
-Phase 2 implements a runnable local MVP: session-based signup/login, monitor CRUD, scheduled HTTP checks, latency, recorded availability, outage/recovery history and a minimal browser dashboard. The full build and database integration still need verification. No deployment or guaranteed 24/7 scheduling yet.
+Phase 3 adds a React dashboard with response-time graphs, account-scoped WebSocket refresh signals (polling fallback), and statistical latency anomaly detection. The original lightweight interface remains as a fallback when the frontend has not been built. No deployment or guaranteed 24/7 scheduling yet.
 
 ## Run locally
-Java 17+, Maven, PostgreSQL. Create a dedicated empty database and user, then set:
+Java 17+, Maven, PostgreSQL, Node.js 22+ for the React frontend. Create a dedicated empty database and user, then set:
 ```bash
 export DATABASE_URL=jdbc:postgresql://localhost:5432/webwatch
 export DATABASE_USERNAME=webwatch
 export DATABASE_PASSWORD=your_local_password
+cd frontend && npm install && npm run build && cd ..
+cp -r frontend/dist/. src/main/resources/static/
 mvn test
 mvn spring-boot:run
 ```
@@ -26,13 +28,16 @@ Open http://localhost:8080. Flyway creates the tables. For hosted PostgreSQL use
 - Login sessions, BCrypt and CSRF validation are implemented. Authentication attempt throttling is local to the application process; no email verification yet.
 - For public deployment, review outbound network policy, rate-limits, DNS and TLS timeouts, credential handling, quotas and concurrency. This prototype is not production-hardened.
 
+Anomaly detection uses the previous 30 reachable checks (at least 10), flagging a response above both 1.5× the mean and the mean plus max(150ms, 3 standard deviations). This is statistical detection, not a trained ML model.
+
 ## Roadmap
 - [x] Spring Boot / PostgreSQL / Docker foundation
 - [x] Account and session APIs, monitor management, HTTP checker and incidents (implementation)
 - [x] Basic live-polling dashboard (implementation)
-- [ ] Build + integration tests against PostgreSQL
-- [ ] React UI and WebSocket events
-- [ ] Email/Discord alerts, analytics, SSL monitoring, status pages
+- [x] Build + account isolation integration tests against PostgreSQL
+- [x] React UI and WebSocket refresh signals (implementation)
+- [x] Statistical latency anomalies (implementation)
+- [ ] Email/Discord alerts, broader analytics/ML, SSL monitoring, status pages
 - [ ] Free-tier deployment and independent scheduled monitoring
 
 ## API
