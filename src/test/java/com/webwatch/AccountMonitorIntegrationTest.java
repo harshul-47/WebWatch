@@ -47,6 +47,18 @@ class AccountMonitorIntegrationTest {
         mvc.perform(get("/api/monitors").session(b.session())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/monitors/"+id+"/checks").session(b.session())).andExpect(status().isNotFound());
         mvc.perform(delete("/api/monitors/"+id).session(b.session()).header("X-CSRF-TOKEN",b.csrf())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/monitors/"+id+"/analytics").session(a.session())).andExpect(status().isOk()).andExpect(jsonPath("$.checks").value(0));
+        mvc.perform(get("/api/monitors/"+id+"/analytics").session(b.session())).andExpect(status().isNotFound());
+        mvc.perform(patch("/api/monitors/"+id+"/publication").session(b.session()).header("X-CSRF-TOKEN",b.csrf())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"published\":true}")).andExpect(status().isNotFound());
+        var pub=mvc.perform(patch("/api/monitors/"+id+"/publication").session(a.session()).header("X-CSRF-TOKEN",a.csrf())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"published\":true}")).andExpect(status().isOk()).andReturn();
+        String publicToken=json.readTree(pub.getResponse().getContentAsString()).get("token").asText();
+        mvc.perform(get("/api/public/status/"+publicToken)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Example")).andExpect(jsonPath("$.target_url").doesNotExist());
+        mvc.perform(patch("/api/monitors/"+id+"/publication").session(a.session()).header("X-CSRF-TOKEN",a.csrf())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"published\":false}")).andExpect(status().isOk());
+        mvc.perform(get("/api/public/status/"+publicToken)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/monitors/"+id).session(a.session())).andExpect(status().isForbidden());
         mvc.perform(delete("/api/monitors/"+id).session(a.session()).header("X-CSRF-TOKEN",a.csrf())).andExpect(status().isNoContent());
     }

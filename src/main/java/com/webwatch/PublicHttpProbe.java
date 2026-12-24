@@ -9,7 +9,9 @@ import javax.net.ssl.*;
 /** Direct, IPv4-only HTTP probe. DNS is resolved once and the connection uses the vetted IP.
  * Redirects are not followed; responses are not downloaded or retained. */
 public final class PublicHttpProbe {
-    public record Result(Integer httpStatus,int latencyMs,String outcome,String error) {}
+    public record Result(Integer httpStatus,int latencyMs,String outcome,String error,java.time.Instant certExpiresAt) {
+        public Result(Integer httpStatus,int latencyMs,String outcome,String error){this(httpStatus,latencyMs,outcome,error,null);}
+    }
     public static URI validate(String target) {
         if(target==null || target.length()>2048) throw new IllegalArgumentException("Invalid URL");
         URI u=URI.create(target);
@@ -62,7 +64,9 @@ public final class PublicHttpProbe {
                         secure.setSSLParameters(params);
                         secure.setSoTimeout(remaining(deadline));
                         secure.startHandshake();
-                        return request(secure,u,start,deadline);
+                        var cert=(java.security.cert.X509Certificate)secure.getSession().getPeerCertificates()[0];
+                        var result=request(secure,u,start,deadline);
+                        return new Result(result.httpStatus(),result.latencyMs(),result.outcome(),result.error(),cert.getNotAfter().toInstant());
                     }
                 }
                 return request(raw,u,start,deadline);

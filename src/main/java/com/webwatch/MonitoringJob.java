@@ -13,10 +13,11 @@ public class MonitoringJob {
     private final TransactionTemplate tx;
     private final boolean enabled;
     private final MonitorEvents events;
+    private final AlertDelivery alerts;
     private final PublicHttpProbe probe=new PublicHttpProbe();
     record Due(long id,String url,int timeout) {}
-    public MonitoringJob(JdbcTemplate db,TransactionTemplate tx,@Value("${webwatch.monitoring.enabled}") boolean enabled,MonitorEvents events) {
-        this.db=db; this.tx=tx; this.enabled=enabled; this.events=events;
+    public MonitoringJob(JdbcTemplate db,TransactionTemplate tx,@Value("${webwatch.monitoring.enabled}") boolean enabled,MonitorEvents events,AlertDelivery alerts) {
+        this.db=db; this.tx=tx; this.enabled=enabled; this.events=events; this.alerts=alerts;
     }
     @Scheduled(fixedDelay=5000)
     public void run() {
@@ -38,14 +39,16 @@ public class MonitoringJob {
               FROM (SELECT latency_ms FROM monitor_check WHERE monitor_id=? AND outcome!='DOWN'
                 AND latency_ms IS NOT NULL ORDER BY checked_at DESC LIMIT 30) recent
               """,(rs,i)->LatencyAnomaly.isAnomaly(rs.getLong(1),rs.getDouble(2),rs.getDouble(3),result.latencyMs()),d.id()));
-            db.update("INSERT INTO monitor_check(monitor_id,http_status,latency_ms,outcome,error_code,anomaly) VALUES(?,?,?,?,?,?)",
-                d.id(),result.httpStatus(),result.latencyMs(),result.outcome(),result.error(),anomaly);
+            db.update("INSERT INTO monitor_check(monitor_id,http_status,latency_ms,outcome,error_code,anomaly,cert_expires_at) VALUES(?,?,?,?,?,?,?)",
+                d.id(),result.httpStatus(),result.latencyMs(),result.outcome(),result.error(),anomaly,result.certExpiresAt()==null?null:java.sql.Timestamp.from(result.certExpiresAt()));
             db.update("UPDATE monitor SET status=? WHERE id=?",result.outcome(),d.id());
             if(result.outcome().equals("DOWN")) {
-                db.update("INSERT INTO incident(monitor_id,reason) VALUES(?,?) ON CONFLICT (monitor_id) WHERE resolved_at IS NULL DO NOTHING",
-                    d.id(),result.error()==null?"UNAVAILABLE":result.error());
+                var opened=db.query("INSERT INTO incident(monitor_id,reason) VALUES(?,?) ON CONFLICT (monitor_id) WHERE resolved_at IS NULL DO NOTHING RETURNING id",
+                    (rs,i)->rs.getLong(1),d.id(),result.error()==null?"UNAVAILABLE":result.error());
+                for(long id:opened)alerts.enqueue(id,current.get(0),"OUTAGE");
             } else {
-                db.update("UPDATE incident SET resolved_at=now() WHERE monitor_id=? AND resolved_at IS NULL",d.id());
+                var resolved=db.query("UPDATE incident SET resolved_at=now() WHERE monitor_id=? AND resolved_at IS NULL RETURNING id",(rs,i)->rs.getLong(1),d.id());
+                for(long id:resolved)alerts.enqueue(id,current.get(0),"RECOVERY");
             }
             return current.get(0);
         });

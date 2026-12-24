@@ -4,7 +4,7 @@
 Monitor. Detect. Alert.
 
 ## Development status
-Phase 3 adds a React dashboard with response-time graphs, account-scoped WebSocket refresh signals (polling fallback), and statistical latency anomaly detection. The original lightweight interface remains as a fallback when the frontend has not been built. No deployment or guaranteed 24/7 scheduling yet.
+Phase 4 adds opt-in shareable status pages, TLS certificate expiry and seven-day check analytics. Optional operator-only email and Discord outage/recovery delivery is implemented but disabled until configured. Phase 3 adds a React dashboard with response-time graphs, account-scoped WebSocket refresh signals (polling fallback), and statistical latency anomaly detection. The original lightweight interface remains as a fallback when the frontend has not been built. No deployment or guaranteed 24/7 scheduling yet.
 
 ## Run locally
 Java 17+, Maven, PostgreSQL, Node.js 22+ for the React frontend. Create a dedicated empty database and user, then set:
@@ -37,8 +37,14 @@ Anomaly detection uses the previous 30 reachable checks (at least 10), flagging 
 - [x] Build + account isolation integration tests against PostgreSQL
 - [x] React UI and WebSocket refresh signals (implementation)
 - [x] Statistical latency anomalies (implementation)
-- [ ] Email/Discord alerts, broader analytics/ML, SSL monitoring, status pages
+- [x] Email/Discord delivery integration (configuration required)
+- [x] SSL certificate expiry, opt-in public status pages and seven-day analytics
 - [ ] Free-tier deployment and independent scheduled monitoring
+
+## Optional alerts
+External notifications are disabled by default. Configure the authorized operator's email via ALERT_OWNER_EMAIL, RESEND_API_KEY and ALERT_EMAIL_FROM for Resend, and/or DISCORD_WEBHOOK_URL for Discord. Use a verified sender and authorized recipient only; this demo does not accept arbitrary browser-provided recipients or webhooks. The operator account must be secured before enabling delivery. Alerts are capped at 10 attempts per 24 hours, with a delivery log and no automatic resend after uncertainty. Never commit keys or webhook tokens.
+
+Public status links disclose only the owner-selected monitor name, latest status, last check and observed uptime. The owner may unpublish; republishing generates a fresh link. TLS dates are captured on verified HTTPS connections; expired or otherwise invalid certificates may appear as a TLS failure instead of an expiry date.
 
 ## API
 GET /api/csrf — acquire CSRF token (refresh after authentication).
