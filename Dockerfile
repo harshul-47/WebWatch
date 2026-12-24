@@ -9,7 +9,10 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 COPY --from=frontend /ui/dist/ ./src/main/resources/static/
-RUN mvn -B package
+# Use Google's documented Maven Central mirror in the Docker build.
+# Keep the same dependency versions and require checksums.
+RUN printf '%s\n' '<settings><mirrors><mirror><id>google-maven-central</id><url>https://maven-central.storage-download.googleapis.com/maven2/</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' > /tmp/maven-settings.xml \
+    && mvn -B -C -s /tmp/maven-settings.xml package
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 COPY --from=build /app/target/webwatch-0.1.0-SNAPSHOT.jar app.jar
