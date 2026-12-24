@@ -18,6 +18,20 @@ WebWatch helps developers monitor their web applications and public HTTP APIs fr
 - **Public status pages:** opt-in shareable monitor status links.
 - **Account isolation:** session authentication, BCrypt password hashing, CSRF protection and account-scoped monitor access.
 
+## Live dashboard screenshots
+
+**Service overview — live monitoring of TransitIQ and simulated failures**
+
+![WebWatch service overview](docs/screenshots/dashboard.webp)
+
+**Monitor analytics — response-time history, TLS expiry and service status**
+
+![WebWatch monitor details](docs/screenshots/monitor-details.webp)
+
+**Incident recovery — a test endpoint becomes reachable; the recovery notification is queued**
+
+![WebWatch notification history](docs/screenshots/notifications.webp)
+
 ## Architecture
 
 ```mermaid
@@ -55,7 +69,7 @@ The React frontend is built into the Spring Boot Docker image. The API, schedule
 4. For a controlled demonstration, use HTTPBin test endpoints: `https://httpbin.org/status/200` for a reachable endpoint or `https://httpbin.org/status/503` for a failure.
 5. To exercise recovery, briefly monitor `https://httpbin.org/status/200,503`. It returns varying status codes; wait for a failure followed by a successful check, then pause the test monitor.
 
-Email delivery is configured for the project operator, not arbitrary registered users. The live instance has been tested with a reachable website, a simulated failure and an outage email. Recovery email delivery remains to be verified end-to-end.
+Email delivery is configured for the project operator, not arbitrary registered users. The live instance has been tested with a reachable website, a simulated failure and an outage email. The operator also confirmed receipt of a recovery email after the test endpoint became reachable.
 
 ## Run locally
 
@@ -124,8 +138,8 @@ External notifications are disabled when configuration is absent. A verified sen
 - [x] Render deployment and Neon database migrations
 - [x] Live reachable-site and failure checks
 - [x] Live outage email received by operator
-- [ ] Live recovery email verification
-- [ ] Dashboard screenshots
+- [x] Live recovery email received by operator
+- [x] Dashboard screenshots
 
 GitHub Actions Java CI passed for the deployed application commit.
 
